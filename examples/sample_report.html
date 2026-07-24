@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PreFlight audit &mdash; churn_demo.csv</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#6b7280; --line:#e5e7eb; --bg:#f7f8fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:32px 20px 64px; }
+  header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:22px; margin:0; letter-spacing:-.3px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .meta { display:flex; flex-wrap:wrap; gap:18px; margin:16px 0 6px;
+    font-size:13px; color:var(--muted); }
+  .meta b { color:var(--ink); }
+  .verdict { margin:22px 0 8px; padding:20px 24px; border-radius:14px;
+    background:#fff; border:1px solid var(--line);
+    box-shadow:0 1px 3px rgba(0,0,0,.04); }
+  .verdict .big { font-size:30px; font-weight:700; color:#c0392b;
+    letter-spacing:-.5px; }
+  .verdict .why { color:var(--muted); margin-top:4px; }
+  .counts { display:flex; gap:10px; margin:14px 0 26px; flex-wrap:wrap; }
+  .pill { padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600;
+    background:#fff; border:1px solid var(--line); }
+  .card { background:#fff; border:1px solid var(--line); border-left-width:5px;
+    border-radius:12px; padding:16px 18px; margin:12px 0;
+    box-shadow:0 1px 2px rgba(0,0,0,.03); }
+  .card-head { display:flex; align-items:center; gap:10px; margin-bottom:6px;
+    flex-wrap:wrap; }
+  .sev { color:#fff; font-size:11px; font-weight:700; letter-spacing:.4px;
+    padding:3px 8px; border-radius:6px; }
+  .ctitle { font-weight:650; font-size:15.5px; }
+  .detail { margin:6px 0 10px; color:#374151; }
+  .chips { margin:8px 0; }
+  .chip { display:inline-block; font-family:ui-monospace,Menlo,monospace;
+    font-size:12px; background:#f1f3f5; border:1px solid var(--line);
+    border-radius:6px; padding:2px 7px; margin:2px 4px 2px 0; }
+  table.ev { border-collapse:collapse; margin:8px 0; font-size:12.5px; }
+  table.ev td { border:1px solid var(--line); padding:3px 9px;
+    font-family:ui-monospace,Menlo,monospace; }
+  table.ev td:first-child { color:var(--muted); }
+  .fix { margin-top:10px; font-size:13.5px; background:#f0f6ff;
+    border:1px solid #d6e6ff; border-radius:8px; padding:9px 12px; }
+  .ai { margin-top:22px; background:#fff; border:1px solid var(--line);
+    border-radius:12px; padding:16px 18px; }
+  .ai-head { font-weight:650; margin-bottom:6px; }
+  footer { margin-top:36px; color:var(--muted); font-size:12px;
+    border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body><div class="wrap">
+  <header>
+    <h1>PreFlight audit</h1>
+    <span class="sub">churn_demo.csv</span>
+  </header>
+  <div class="meta">
+    <span><b>6,180</b> rows</span>
+    <span><b>11</b> columns</span>
+    <span>target <b>churned</b></span>
+    <span>task <b>binary</b></span>
+  </div>
+  <div class="verdict">
+    <div class="big">STOP</div>
+    <div class="why">Critical issues found. Modeling on this data will likely produce misleading results. Fix the criticals first.</div>
+  </div>
+  <div class="counts">
+    <span class="pill" style="color:#c0392b">2 critical</span>
+    <span class="pill" style="color:#b9770e">4 warn</span>
+    <span class="pill" style="color:#2471a3">0 info</span>
+  </div>
+  
+    <div class="card" style="border-left-color:#c0392b">
+      <div class="card-head">
+        <span class="sev" style="background:#c0392b">CRITICAL</span>
+        <span class="ctitle">180 duplicate rows (2.9%)</span>
+      </div>
+      <p class="detail">Exact-duplicate rows leak across train/test splits and inflate cross-validation scores, because the same record can appear on both sides of a fold.</p>
+      
+      <table class="ev"><tr><td>n_duplicates</td><td>180</td></tr><tr><td>fraction</td><td>0.0291</td></tr></table>
+      <div class="fix"><b>Fix &middot;</b> Drop exact duplicates with df.drop_duplicates(), or de-duplicate on a business key, before splitting.</div>
+    </div>
+    <div class="card" style="border-left-color:#c0392b">
+      <div class="card-head">
+        <span class="sev" style="background:#c0392b">CRITICAL</span>
+        <span class="ctitle">2 likely target-leakage feature(s)</span>
+      </div>
+      <p class="detail">Each of these predicts the target almost perfectly on its own. That usually means the feature is a proxy, a post-outcome value, or a copy of the label — information you would NOT have at prediction time. Left in, it produces spectacular offline metrics that vanish in production.</p>
+      <div class="chips"><span class="chip">account_status</span><span class="chip">refund_amount</span></div>
+      <table class="ev"><tr><td>account_status</td><td>purity=1.0</td></tr><tr><td>refund_amount</td><td>AUC=0.997</td></tr></table>
+      <div class="fix"><b>Fix &middot;</b> For each column ask: &#x27;is this knowable at the moment I predict?&#x27; If not (or if it is derived from the outcome), remove it. If it is legitimately that predictive, keep it but verify the timing.</div>
+    </div>
+    <div class="card" style="border-left-color:#b9770e">
+      <div class="card-head">
+        <span class="sev" style="background:#b9770e">WARN</span>
+        <span class="ctitle">1 feature(s) over 40% missing</span>
+      </div>
+      <p class="detail">Heavily-missing features add little and can bias imputation.</p>
+      <div class="chips"><span class="chip">exit_survey_score</span></div>
+      <table class="ev"><tr><td>exit_survey_score</td><td>0.73</td></tr></table>
+      <div class="fix"><b>Fix &middot;</b> Drop, or model missingness explicitly with an indicator.</div>
+    </div>
+    <div class="card" style="border-left-color:#b9770e">
+      <div class="card-head">
+        <span class="sev" style="background:#b9770e">WARN</span>
+        <span class="ctitle">1 ID-like column(s)</span>
+      </div>
+      <p class="detail">Near-unique or monotonic columns behave like row identifiers. Tree models can memorise them, and if rows are time-ordered a monotonic id secretly encodes the future.</p>
+      <div class="chips"><span class="chip">customer_id</span></div>
+      
+      <div class="fix"><b>Fix &middot;</b> Exclude from features, or hash/bucket if the id itself is meaningful.</div>
+    </div>
+    <div class="card" style="border-left-color:#b9770e">
+      <div class="card-head">
+        <span class="sev" style="background:#b9770e">WARN</span>
+        <span class="ctitle">1 feature(s) with target-linked missingness</span>
+      </div>
+      <p class="detail">Whether the value is missing is itself strongly associated with the label. This can be genuine signal, but it is often a leak — for example a field only populated after the outcome is known.</p>
+      <div class="chips"><span class="chip">exit_survey_score</span></div>
+      <table class="ev"><tr><td>exit_survey_score</td><td>chi2 p=0</td></tr></table>
+      <div class="fix"><b>Fix &middot;</b> Check the data-generating process for each. Add an explicit missingness indicator only if it is available at prediction time.</div>
+    </div>
+    <div class="card" style="border-left-color:#b9770e">
+      <div class="card-head">
+        <span class="sev" style="background:#b9770e">WARN</span>
+        <span class="ctitle">1 constant / near-constant feature(s)</span>
+      </div>
+      <p class="detail">These columns carry almost no signal and can destabilise some models (zero variance breaks standardisation, for example).</p>
+      <div class="chips"><span class="chip">data_version</span></div>
+      <table class="ev"><tr><td>data_version</td><td>constant</td></tr></table>
+      <div class="fix"><b>Fix &middot;</b> Drop them, or confirm they are intentional constants.</div>
+    </div>
+  
+  <footer>Generated by PreFlight &middot; 2026-07-23T08:03:17 &middot;
+    run before you model, not after.</footer>
+</div></body>
+</html>
