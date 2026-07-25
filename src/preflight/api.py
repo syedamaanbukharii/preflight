@@ -55,13 +55,27 @@ def _read_upload(raw: bytes, filename: str) -> pd.DataFrame:
         raise HTTPException(400, f"could not parse file: {exc}") from exc
 
 
-def _run(df: pd.DataFrame, filename: str, target: str | None, leakage_auc: float):
+def _run(
+    df: pd.DataFrame,
+    filename: str,
+    target: str | None,
+    leakage_auc: float,
+    leakage_purity: float,
+    leakage_spearman: float,
+    exclude: str | None = None,
+):
+    exclude_list = [c.strip() for c in exclude.split(",")] if exclude else None
     try:
         return audit(
             df,
             target=target or None,
             dataset_name=filename,
-            thresholds=Thresholds(leakage_auc=leakage_auc),
+            thresholds=Thresholds(
+                leakage_auc=leakage_auc,
+                leakage_purity=leakage_purity,
+                leakage_spearman=leakage_spearman,
+            ),
+            exclude=exclude_list,
         )
     except (KeyError, ValueError, TypeError) as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -77,9 +91,20 @@ async def audit_endpoint(
     file: UploadFile = File(...),
     target: str = Form(""),
     leakage_auc: float = Form(Thresholds.leakage_auc),
+    leakage_purity: float = Form(Thresholds.leakage_purity),
+    leakage_spearman: float = Form(Thresholds.leakage_spearman),
+    exclude: str = Form(""),
 ) -> dict:
     df = _read_upload(await file.read(), file.filename or "upload.csv")
-    report = _run(df, file.filename or "upload.csv", target, leakage_auc)
+    report = _run(
+        df,
+        file.filename or "upload.csv",
+        target,
+        leakage_auc,
+        leakage_purity,
+        leakage_spearman,
+        exclude,
+    )
     return report.to_dict()
 
 
@@ -88,7 +113,18 @@ async def audit_html_endpoint(
     file: UploadFile = File(...),
     target: str = Form(""),
     leakage_auc: float = Form(Thresholds.leakage_auc),
+    leakage_purity: float = Form(Thresholds.leakage_purity),
+    leakage_spearman: float = Form(Thresholds.leakage_spearman),
+    exclude: str = Form(""),
 ) -> HTMLResponse:
     df = _read_upload(await file.read(), file.filename or "upload.csv")
-    report = _run(df, file.filename or "upload.csv", target, leakage_auc)
+    report = _run(
+        df,
+        file.filename or "upload.csv",
+        target,
+        leakage_auc,
+        leakage_purity,
+        leakage_spearman,
+        exclude,
+    )
     return HTMLResponse(content=report.to_html())

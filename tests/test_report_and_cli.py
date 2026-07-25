@@ -107,6 +107,18 @@ class TestCLI:
         )
         assert code in (0, 2)
 
+    def test_load_parquet(self, clean_df, tmp_path):
+        pq_path = tmp_path / "data.parquet"
+        clean_df.to_parquet(pq_path, index=False)
+        code = main([str(pq_path), "--target", "converted", "-q"])
+        assert code == 0
+
+    def test_load_tsv(self, clean_df, tmp_path):
+        tsv_path = tmp_path / "data.tsv"
+        clean_df.to_csv(tsv_path, sep="\t", index=False)
+        code = main([str(tsv_path), "--target", "converted", "-q"])
+        assert code == 0
+
 
 class TestAIPrivacy:
     """The AI layer must never transmit row-level data."""

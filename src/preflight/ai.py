@@ -24,7 +24,7 @@ import os
 
 from .models import Report
 
-DEFAULT_MODEL = "claude-sonnet-4-6"
+DEFAULT_MODEL = "claude-3-5-sonnet-latest"
 _SYSTEM_PROMPT = (
     "You are a senior data scientist reviewing an automated pre-modeling data "
     "audit. You will receive JSON containing check results: column names, "
